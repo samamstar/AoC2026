@@ -15,6 +15,8 @@ const s5 = r13
 ; sp is considered a callee-saved register
 ; flags is considered a caller-saved register
 
+include ascii
+
 ; Copies a0 byte from address a1 to address a2
 ; ARGUMENTS
 ; a0 - the number of bytes to copy
@@ -55,18 +57,17 @@ ret
 ; a0 - the low 4 nibbles of the input
 ; a1 - the high 4 nibbles of the input
 pub HexAsciiW:
-; Prologue
-push s1
-
-mov s1, a0
-lsr a0, a0, 16 ; Put high nibbles into a0 for HW call
-call HexAsciiHW
-mov a1, a0
-and a0, s1, 0xFFFF ; Recall low nibbles for another HW call
-
-; Epilogue
-pop s1
-; Fall into HexAsciiHW for getting the low nibbles of the input (tail call optimization)
+	; Prologue
+	push s1
+	; Function body
+	mov s1, a0
+	lsr a0, a0, 16 ; Put high nibbles into a0 for HW call
+	call HexAsciiHW
+	mov a1, a0
+	and a0, s1, 0xFFFF ; Recall low nibbles for another HW call
+	; Epilogue
+	pop s1
+	; Fall into HexAsciiHW for getting the low nibbles of the input (tail call optimization)
 
 ; Takes a given 16 bit input and returns the ascii characters for that value in hex
 ; ARGUMENTS
@@ -94,10 +95,9 @@ pub HexAsciiHW:
 	mov a0, t1
 	ret
 
-; Reads a base 10 ASCII numeric string from memory until a given terminator character
+; Reads a base 10 ASCII numeric string from memory until a non-numeric terminator is found
 ; ARGUMENTS
 ; a0 - The address to read from
-; a1 - Terminator character
 ; RETURNS
 ; a0 - The address of the terminator
 ; a1 - The number that was read out
@@ -115,9 +115,12 @@ pub ReadAsciiBase10:
 		sub a1, a1, 0x30 ; Compensate for ASCII
 		RA_loop_entry:
 		add a0, a0, 1 ; Advance memory read
-		load_8 t1, [a0] ; Check if next digit is terminator
-		cmp t1, t0
-		jne RA_loop
+		load_8 t1, [a0] ; Check if next digit is non-numeric
+		cmp t1, ascii.zero
+		jb RA_done
+		cmp t1, ascii.nine
+		jbe RA_loop
+	RA_done:
 	ret
 
 ; Multiplies 2 given positive numbers, discarding interger overflow
